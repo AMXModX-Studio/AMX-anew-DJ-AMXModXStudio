@@ -1,4 +1,5 @@
 #include <amxmodx>
+#include <fakemeta>
 #include <reapi>
 
 #define NAME "Bonus Menu"
@@ -36,6 +37,7 @@ public plugin_init() {
 	g_aSteamAccess = ArrayCreate(32, 0);
 
 	RegisterHookChain(RG_CSGameRules_RestartRound, "@CSGameRules_RestartRound_Pre", false);
+	RegisterHookChain(RG_CBasePlayer_Jump, "@CBasePlayer_Jump", true);
 }
 
 public @Command_BonusMenu(iPlayer) {
@@ -102,5 +104,38 @@ fnFindSteam(iPlayer) {
 @CSGameRules_RestartRound_Pre() {
 	for(new i = 0; i < MaxClients; i++) {
 		g_aPlayerData[i][ANEW] = 0;
+	}
+}
+
+public @CBasePlayer_Jump(iPlayer) {
+	if (!g_aPlayerData[iPlayer][DJ])
+		return;
+	
+	if(~pev(iPlayer, pev_oldbuttons) & IN_JUMP)
+	{
+		new iFlags = pev(iPlayer, pev_flags);
+		if(iFlags & (FL_ONGROUND|FL_CONVEYOR))
+		{
+			new Float:vecVelocity[3];
+			pev(iPlayer, pev_velocity, vecVelocity);
+			vecVelocity[2] = 500.0;
+			set_pev(iPlayer, pev_velocity, vecVelocity);
+			return;
+		}
+		if(~iFlags & (FL_ONGROUND|FL_CONVEYOR|FL_INWATER))
+		{
+			new Float:vecVelocity[3];
+			pev(iPlayer, pev_velocity, vecVelocity);
+			vecVelocity[2] = 450.0;
+			set_pev(iPlayer, pev_velocity, vecVelocity);
+		}
+	}
+	else if(pev(iPlayer, pev_flags) & (FL_ONGROUND|FL_CONVEYOR))
+	{
+		new Float:vecVelocity[3];
+		pev(iPlayer, pev_velocity, vecVelocity);
+		vecVelocity[2] = 250.0;
+		set_pev(iPlayer, pev_velocity, vecVelocity);
+		set_pev(iPlayer, pev_gaitsequence, 6);
 	}
 }

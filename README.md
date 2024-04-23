@@ -14,7 +14,7 @@
 
 ## ***Check List***
 + [X] Menu
-+ [ ] Double Jump Fuction
++ [X] Double Jump Fuction
 + [X] Add anew bonus
 + [X] Reset anew limit
 + [X] Cost DJ
@@ -27,3 +27,4 @@
 + **0.3 - Add menu**
 + **0.4 - Add steam find function** 
 + **0.5 - Add reset limit**
++ **0.6 - Add Function to Double Jump**
