@@ -34,6 +34,8 @@ public plugin_init() {
 	register_menucmd(g_iMenuBonus, (1<<0|1<<1|1<<9), "@Handle_BonusMenu");
 
 	g_aSteamAccess = ArrayCreate(32, 0);
+
+	RegisterHookChain(RG_CSGameRules_RestartRound, "@CSGameRules_RestartRound_Pre", false);
 }
 
 public @Command_BonusMenu(iPlayer) {
@@ -95,4 +97,10 @@ fnFindSteam(iPlayer) {
 	get_user_authid(iPlayer, sSteam, charsmax(sSteam));
 	if (ArrayFindString(g_aSteamAccess, sSteam) == -1) return 0;
 	return 1;
+}
+
+@CSGameRules_RestartRound_Pre() {
+	for(new i = 0; i < MaxClients; i++) {
+		g_aPlayerData[i][ANEW] = 0;
+	}
 }

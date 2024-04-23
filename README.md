@@ -16,7 +16,7 @@
 + [X] Menu
 + [ ] Double Jump Fuction
 + [X] Add anew bonus
-+ [ ] Reset anew limit
++ [X] Reset anew limit
 + [X] Cost DJ
 + [X] Limit
 + [X] Access
@@ -26,3 +26,4 @@
 + **0.2 - Add cmds**
 + **0.3 - Add menu**
 + **0.4 - Add steam find function** 
++ **0.5 - Add reset limit**
