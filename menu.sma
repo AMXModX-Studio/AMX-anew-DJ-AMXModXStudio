@@ -84,3 +84,15 @@ public @Handle_BonusMenu(iPlayer, iKey) {
 	}
 	return PLUGIN_HANDLED;
 }
+
+public client_putinserver(iPlayer) {
+	g_aPlayerData[iPlayer][ANEW] = 0;
+	g_aPlayerData[iPlayer][DJ] = fnFindSteam(iPlayer);
+}
+
+fnFindSteam(iPlayer) {
+	new sSteam[32];
+	get_user_authid(iPlayer, sSteam, charsmax(sSteam));
+	if (ArrayFindString(g_aSteamAccess, sSteam) == -1) return 0;
+	return 1;
+}

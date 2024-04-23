@@ -15,7 +15,7 @@
 ## ***Check List***
 + [X] Menu
 + [ ] Double Jump Fuction
-+ [ ] Add anew bonus
++ [X] Add anew bonus
 + [ ] Reset anew limit
 + [X] Cost DJ
 + [X] Limit
@@ -24,3 +24,5 @@
 ## **ChangeLog**
 + **0.1 - Git Init**
 + **0.2 - Add cmds**
++ **0.3 - Add menu**
++ **0.4 - Add steam find function** 
