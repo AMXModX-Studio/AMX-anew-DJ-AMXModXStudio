@@ -5,22 +5,82 @@
 #define VERSION "1.0"
 #define AUTHOR "jbengine"
 
-new g_aSteamAccess[MAX_PLAYERS][2];
-new iFlag = ADMIN_LEVEL_E // q
+
+enum _: eData {
+	ANEW,
+	DJ
+}
+new Array:g_aSteamAccess; 
+new g_aPlayerData[MAX_PLAYERS][eData];
+
+new iFlag = ADMIN_LEVEL_E; // q
+new g_iCostDJ = 20 // Цена двойного прыжка
+
 new const BONUS_MENU_ID[] = "Show_BonusMenu";
 new g_iMenuBonus;
 
+native aes_add_player_exp(id,exp,override = 0);
+
 public plugin_init() {
-    register_plugin(NAME, VERSION, AUTHOR);
-    new const cmds[][] = {"team_say /bonus", "say /bonus", "bonus"}
-    for(new i = 0; i < sizeof(cmds[i]); i++) {
-        register_clcmd(cmds[i], "@Command_BonusMenu")
-    }
-    g_iMenuBonus = register_menuid(BONUS_MENU_ID);
-    register_menucmd(g_iMenuBonus, (1<<0|1<<1|1<<9), "@Handle_BonusMenu");
+	register_plugin(NAME, VERSION, AUTHOR);
+
+	new const cmds[][] = {"team_say /bonus", "say /bonus", "bonus"};
+
+	for(new i = 0; i < sizeof(cmds); i++) {
+		register_clcmd(cmds[i], "@Command_BonusMenu")
+	}
+
+	g_iMenuBonus = register_menuid(BONUS_MENU_ID);
+	register_menucmd(g_iMenuBonus, (1<<0|1<<1|1<<9), "@Handle_BonusMenu");
+
+	g_aSteamAccess = ArrayCreate(32, 0);
 }
 
 public @Command_BonusMenu(iPlayer) {
-    if ( get_user_flags(iPlayer) & iFlag ) return Show_BonusMenu(iPlayer);
-    return;
+	if ( get_user_flags(iPlayer) & iFlag ) return Show_BonusMenu(iPlayer);
+	return 0;
+}
+
+Show_BonusMenu(iPlayer) {
+	new szMenu[512], iKeys = (1<<9), 
+	iLen = formatex(szMenu, charsmax(szMenu), "\yBonus Menu^n^n");
+
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, 
+	"%s1. %s10 anew^n", 
+	g_aPlayerData[iPlayer][ANEW] ? "\d" : "\r", 
+	g_aPlayerData[iPlayer][ANEW] ? "\d" : "\w");
+	if(!g_aPlayerData[iPlayer][ANEW]) iKeys |= (1<<0);
+
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, 
+	"%s2. %sДвойной прыжок \w[%s\w]^n", 
+	g_aPlayerData[iPlayer][DJ] ? "\d" : "\r", 
+	g_aPlayerData[iPlayer][DJ] ? "\d" : "\w",
+	g_aPlayerData[iPlayer][DJ] ? "\rКуплен" : "%s", 
+	get_member(iPlayer, m_iAccount) >= g_iCostDJ ? "\y%d" : "\r%d", 
+	g_iCostDJ);
+	if(!g_aPlayerData[iPlayer][DJ] && get_member(iPlayer, m_iAccount) >= g_iCostDJ) 
+		iKeys |= (1<<0);
+
+	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\r0. Выход");
+
+	return show_menu(iPlayer, iKeys, szMenu, -1, BONUS_MENU_ID);
+}
+
+public @Handle_BonusMenu(iPlayer, iKey) {
+	switch(iKey) {
+		case 0: {
+			aes_add_player_exp(iPlayer, 10);
+			g_aPlayerData[iPlayer][ANEW]++;
+			return Show_BonusMenu(iPlayer);
+		}
+		case 1: {
+			g_aPlayerData[iPlayer][DJ]++;
+			new sSteam[32]; get_user_authid(iPlayer, sSteam, charsmax(sSteam))
+			ArrayPushString(g_aSteamAccess, sSteam)
+			new iAccount = get_member(iPlayer, m_iAccount);
+			set_member(iPlayer, m_iAccount, iAccount - g_iCostDJ);
+			return Show_BonusMenu(iPlayer);
+		}
+	}
+	return PLUGIN_HANDLED;
 }

@@ -13,11 +13,12 @@
 > Нужно меню на флаг для привилегии. Обычное меню в котором можно будет каждый раунд брать по 10 anew бонусов, и в этом же меню можно было купить двойной прыжок, чтобы он покупался на карту
 
 ## ***Check List***
-+ [ ] Menu
++ [X] Menu
 + [ ] Double Jump Fuction
 + [ ] Add anew bonus
-+ [ ] Cost DJ
-+ [ ] Limit
++ [ ] Reset anew limit
++ [X] Cost DJ
++ [X] Limit
 + [X] Access
 
 ## **ChangeLog**
