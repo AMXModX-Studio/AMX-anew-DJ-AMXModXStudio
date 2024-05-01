@@ -8,6 +8,7 @@
 
 
 enum _: eData {
+	STEAM[32],
 	ANEW,
 	DJ
 }
@@ -21,6 +22,8 @@ new const BONUS_MENU_ID[] = "Show_BonusMenu";
 new g_iMenuBonus;
 
 native aes_add_player_exp(id,exp,override = 0);
+native aes_set_player_bonus(player,bonus,bool:force = false);
+native aes_get_player_bonus(player);
 
 public plugin_init() {
 	register_plugin(NAME, VERSION, AUTHOR);
@@ -34,7 +37,7 @@ public plugin_init() {
 	g_iMenuBonus = register_menuid(BONUS_MENU_ID);
 	register_menucmd(g_iMenuBonus, (1<<0|1<<1|1<<9), "@Handle_BonusMenu");
 
-	g_aSteamAccess = ArrayCreate(32, 0);
+	g_aSteamAccess = ArrayCreate(eData, 0);
 
 	RegisterHookChain(RG_CSGameRules_RestartRound, "@CSGameRules_RestartRound_Pre", false);
 	RegisterHookChain(RG_CBasePlayer_Jump, "@CBasePlayer_Jump", true);
@@ -46,6 +49,7 @@ public @Command_BonusMenu(iPlayer) {
 }
 
 Show_BonusMenu(iPlayer) {
+	new sCostDJ[5]; num_to_str(g_iCostDJ, sCostDJ, 5);
 	new szMenu[512], iKeys = (1<<9), 
 	iLen = formatex(szMenu, charsmax(szMenu), "\yBonus Menu^n^n");
 
@@ -56,14 +60,14 @@ Show_BonusMenu(iPlayer) {
 	if(!g_aPlayerData[iPlayer][ANEW]) iKeys |= (1<<0);
 
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, 
-	"%s2. %sДвойной прыжок \w[%s\w]^n", 
+	"%s2. %sДвойной прыжок \w[%s%s\w]^n", 
 	g_aPlayerData[iPlayer][DJ] ? "\d" : "\r", 
 	g_aPlayerData[iPlayer][DJ] ? "\d" : "\w",
-	g_aPlayerData[iPlayer][DJ] ? "\rКуплен" : "%s", 
-	get_member(iPlayer, m_iAccount) >= g_iCostDJ ? "\y%d" : "\r%d", 
-	g_iCostDJ);
-	if(!g_aPlayerData[iPlayer][DJ] && get_member(iPlayer, m_iAccount) >= g_iCostDJ) 
-		iKeys |= (1<<0);
+	g_aPlayerData[iPlayer][DJ] ? "\rКуплен" : 
+	(aes_get_player_bonus(iPlayer) >= g_iCostDJ ? "\y" : "\r"), 
+	g_aPlayerData[iPlayer][DJ] ? "" : sCostDJ);
+	if(!g_aPlayerData[iPlayer][DJ] && aes_get_player_bonus(iPlayer) >= g_iCostDJ) 
+		iKeys |= (1<<1);
 
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\r0. Выход");
 
@@ -73,16 +77,15 @@ Show_BonusMenu(iPlayer) {
 public @Handle_BonusMenu(iPlayer, iKey) {
 	switch(iKey) {
 		case 0: {
-			aes_add_player_exp(iPlayer, 10);
+			new iAccount = aes_get_player_bonus(iPlayer);
+			aes_set_player_bonus(iPlayer, iAccount + 10);
 			g_aPlayerData[iPlayer][ANEW]++;
 			return Show_BonusMenu(iPlayer);
 		}
 		case 1: {
 			g_aPlayerData[iPlayer][DJ]++;
-			new sSteam[32]; get_user_authid(iPlayer, sSteam, charsmax(sSteam))
-			ArrayPushString(g_aSteamAccess, sSteam)
-			new iAccount = get_member(iPlayer, m_iAccount);
-			set_member(iPlayer, m_iAccount, iAccount - g_iCostDJ);
+			new iAccount = aes_get_player_bonus(iPlayer);
+			aes_set_player_bonus(iPlayer, iAccount - g_iCostDJ);
 			return Show_BonusMenu(iPlayer);
 		}
 	}
@@ -90,15 +93,28 @@ public @Handle_BonusMenu(iPlayer, iKey) {
 }
 
 public client_putinserver(iPlayer) {
-	g_aPlayerData[iPlayer][ANEW] = 0;
-	g_aPlayerData[iPlayer][DJ] = fnFindSteam(iPlayer);
+	new sSteam[32]; get_user_authid(iPlayer, sSteam, charsmax(sSteam))
+	g_aPlayerData[STEAM] = sSteam;
+	new bool:FindPlayer = false;
+	for (new i = 1; i <= ArraySize(g_aSteamAccess); i++) {
+		new sData[eData];
+		ArrayGetArray(g_aSteamAccess, i, sData);
+		if (equal(sSteam, sData[STEAM])) {
+			g_aPlayerData[iPlayer][ANEW] = sData[ANEW];
+			g_aPlayerData[iPlayer][DJ] = sData[DJ];
+			FindPlayer = true;
+		}
+	}
+	if (!FindPlayer) {
+		g_aPlayerData[iPlayer][ANEW] = 0;
+		g_aPlayerData[iPlayer][DJ] = 0;
+	}
 }
 
-fnFindSteam(iPlayer) {
-	new sSteam[32];
-	get_user_authid(iPlayer, sSteam, charsmax(sSteam));
-	if (ArrayFindString(g_aSteamAccess, sSteam) == -1) return 0;
-	return 1;
+public client_disconnected(iPlayer) {
+	new sSteam[32]; get_user_authid(iPlayer, sSteam, charsmax(sSteam))
+	g_aPlayerData[STEAM] = sSteam;
+	ArrayPushArray(g_aSteamAccess, g_aPlayerData[iPlayer]);
 }
 
 @CSGameRules_RestartRound_Pre() {
@@ -118,7 +134,7 @@ public @CBasePlayer_Jump(iPlayer) {
 		{
 			new Float:vecVelocity[3];
 			pev(iPlayer, pev_velocity, vecVelocity);
-			vecVelocity[2] = 500.0;
+			vecVelocity[2] = 250.0;
 			set_pev(iPlayer, pev_velocity, vecVelocity);
 			return;
 		}
@@ -126,7 +142,7 @@ public @CBasePlayer_Jump(iPlayer) {
 		{
 			new Float:vecVelocity[3];
 			pev(iPlayer, pev_velocity, vecVelocity);
-			vecVelocity[2] = 450.0;
+			vecVelocity[2] = 250.0;
 			set_pev(iPlayer, pev_velocity, vecVelocity);
 		}
 	}
