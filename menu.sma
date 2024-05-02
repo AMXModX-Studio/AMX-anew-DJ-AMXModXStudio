@@ -1,5 +1,4 @@
 #include <amxmodx>
-#include <fakemeta>
 #include <reapi>
 
 #define NAME "Bonus Menu"
