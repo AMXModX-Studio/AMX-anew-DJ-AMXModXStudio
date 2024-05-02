@@ -6,14 +6,16 @@
 #define VERSION "1.0"
 #define AUTHOR "jbengine"
 
-
-enum _: eData {
+enum _:AbilityData
+{
 	STEAM[32],
 	ANEW,
-	DJ
-}
+	bool:Ability_ExtraJumpEnabled,
+	Ability_ExtraJumpCount,
+};
+
 new Array:g_aSteamAccess; 
-new g_aPlayerData[MAX_PLAYERS][eData];
+new g_aPlayerData[MAX_PLAYERS + 1][AbilityData];
 
 new iFlag = ADMIN_LEVEL_E; // q
 new g_iCostDJ = 20 // Цена двойного прыжка
@@ -21,7 +23,6 @@ new g_iCostDJ = 20 // Цена двойного прыжка
 new const BONUS_MENU_ID[] = "Show_BonusMenu";
 new g_iMenuBonus;
 
-native aes_add_player_exp(id,exp,override = 0);
 native aes_set_player_bonus(player,bonus,bool:force = false);
 native aes_get_player_bonus(player);
 
@@ -37,10 +38,11 @@ public plugin_init() {
 	g_iMenuBonus = register_menuid(BONUS_MENU_ID);
 	register_menucmd(g_iMenuBonus, (1<<0|1<<1|1<<9), "@Handle_BonusMenu");
 
-	g_aSteamAccess = ArrayCreate(eData, 0);
+	g_aSteamAccess = ArrayCreate(AbilityData, 0);
 
 	RegisterHookChain(RG_CSGameRules_RestartRound, "@CSGameRules_RestartRound_Pre", false);
-	RegisterHookChain(RG_CBasePlayer_Jump, "@CBasePlayer_Jump", true);
+	RegisterHookChain(RG_CBasePlayer_Killed, "@CBasePlayer_Killed_Post", true);
+	RegisterHookChain(RG_CBasePlayer_Jump, "@CBasePlayer_Jump_Pre", false);
 }
 
 public @Command_BonusMenu(iPlayer) {
@@ -61,12 +63,12 @@ Show_BonusMenu(iPlayer) {
 
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, 
 	"%s2. %sДвойной прыжок \w[%s%s\w]^n", 
-	g_aPlayerData[iPlayer][DJ] ? "\d" : "\r", 
-	g_aPlayerData[iPlayer][DJ] ? "\d" : "\w",
-	g_aPlayerData[iPlayer][DJ] ? "\rКуплен" : 
+	g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled] ? "\d" : "\r", 
+	g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled] ? "\d" : "\w",
+	g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled] ? "\rКуплен" : 
 	(aes_get_player_bonus(iPlayer) >= g_iCostDJ ? "\y" : "\r"), 
-	g_aPlayerData[iPlayer][DJ] ? "" : sCostDJ);
-	if(!g_aPlayerData[iPlayer][DJ] && aes_get_player_bonus(iPlayer) >= g_iCostDJ) 
+	g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled] ? "" : sCostDJ);
+	if(!g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled] && aes_get_player_bonus(iPlayer) >= g_iCostDJ) 
 		iKeys |= (1<<1);
 
 	iLen += formatex(szMenu[iLen], charsmax(szMenu) - iLen, "^n\r0. Выход");
@@ -79,11 +81,11 @@ public @Handle_BonusMenu(iPlayer, iKey) {
 		case 0: {
 			new iAccount = aes_get_player_bonus(iPlayer);
 			aes_set_player_bonus(iPlayer, iAccount + 10);
-			g_aPlayerData[iPlayer][ANEW]++;
+			g_aPlayerData[iPlayer][ANEW] = !g_aPlayerData[iPlayer][ANEW];
 			return Show_BonusMenu(iPlayer);
 		}
 		case 1: {
-			g_aPlayerData[iPlayer][DJ]++;
+			g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled] = !g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled];
 			new iAccount = aes_get_player_bonus(iPlayer);
 			aes_set_player_bonus(iPlayer, iAccount - g_iCostDJ);
 			return Show_BonusMenu(iPlayer);
@@ -97,17 +99,16 @@ public client_putinserver(iPlayer) {
 	g_aPlayerData[STEAM] = sSteam;
 	new bool:FindPlayer = false;
 	for (new i = 1; i <= ArraySize(g_aSteamAccess); i++) {
-		new sData[eData];
+		new sData[AbilityData];
 		ArrayGetArray(g_aSteamAccess, i, sData);
 		if (equal(sSteam, sData[STEAM])) {
 			g_aPlayerData[iPlayer][ANEW] = sData[ANEW];
-			g_aPlayerData[iPlayer][DJ] = sData[DJ];
+			g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled] = sData[Ability_ExtraJumpEnabled];
 			FindPlayer = true;
 		}
 	}
 	if (!FindPlayer) {
-		g_aPlayerData[iPlayer][ANEW] = 0;
-		g_aPlayerData[iPlayer][DJ] = 0;
+		g_aPlayerData[iPlayer][ANEW] = g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled] = false;
 	}
 }
 
@@ -119,39 +120,40 @@ public client_disconnected(iPlayer) {
 
 @CSGameRules_RestartRound_Pre() {
 	for(new i = 0; i < MaxClients; i++) {
-		g_aPlayerData[i][ANEW] = 0;
+		g_aPlayerData[i][ANEW] = g_aPlayerData[i][Ability_ExtraJumpEnabled] = false;
 	}
 }
 
-public @CBasePlayer_Jump(iPlayer) {
-	if (!g_aPlayerData[iPlayer][DJ])
+public @CBasePlayer_Jump_Pre(iPlayer) {
+	new flags = get_entvar(iPlayer, var_flags);
+
+	if (flags & FL_WATERJUMP)
 		return;
-	
-	if(~pev(iPlayer, pev_oldbuttons) & IN_JUMP)
+
+	if (get_entvar(iPlayer, var_waterlevel) >= 2)
+		return;
+
+	new Float:vecVelocity[3];
+
+	if (g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled])
 	{
-		new iFlags = pev(iPlayer, pev_flags);
-		if(iFlags & (FL_ONGROUND|FL_CONVEYOR))
+		if (!(flags & FL_ONGROUND))
 		{
-			new Float:vecVelocity[3];
-			pev(iPlayer, pev_velocity, vecVelocity);
-			vecVelocity[2] = 250.0;
-			set_pev(iPlayer, pev_velocity, vecVelocity);
-			return;
+			if (!g_aPlayerData[iPlayer][Ability_ExtraJumpCount] && !(get_member(iPlayer, m_afButtonLast) & IN_JUMP))
+			{
+				get_entvar(iPlayer, var_velocity, vecVelocity);
+
+				vecVelocity[2] = 250.0;
+				g_aPlayerData[iPlayer][Ability_ExtraJumpCount]++;
+
+				set_entvar(iPlayer, var_velocity, vecVelocity);
+			}
 		}
-		if(~iFlags & (FL_ONGROUND|FL_CONVEYOR|FL_INWATER))
-		{
-			new Float:vecVelocity[3];
-			pev(iPlayer, pev_velocity, vecVelocity);
-			vecVelocity[2] = 250.0;
-			set_pev(iPlayer, pev_velocity, vecVelocity);
-		}
+		else
+			g_aPlayerData[iPlayer][Ability_ExtraJumpCount] = 0;
 	}
-	else if(pev(iPlayer, pev_flags) & (FL_ONGROUND|FL_CONVEYOR))
-	{
-		new Float:vecVelocity[3];
-		pev(iPlayer, pev_velocity, vecVelocity);
-		vecVelocity[2] = 250.0;
-		set_pev(iPlayer, pev_velocity, vecVelocity);
-		set_pev(iPlayer, pev_gaitsequence, 6);
-	}
+}
+
+public @CBasePlayer_Killed_Post(iPlayer) {
+	g_aPlayerData[iPlayer][ANEW] = g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled] = false;
 }
