@@ -28,3 +28,8 @@
 + **0.4 - Add steam find function** 
 + **0.5 - Add reset limit**
 + **0.6 - Add Function to Double Jump**
++ **0.6.1 - HotFix**
++ **0.6.2 - Fixed**
++ **0.6.3 - Remove `fakemeta` include**
++ **1.0 - Release**
++ **1.1 - Save ExtraJump on map**

@@ -2,7 +2,7 @@
 #include <reapi>
 
 #define NAME "Bonus Menu"
-#define VERSION "1.0"
+#define VERSION "1.1"
 #define AUTHOR "jbengine"
 
 enum _:AbilityData
@@ -40,7 +40,6 @@ public plugin_init() {
 	g_aSteamAccess = ArrayCreate(AbilityData, 0);
 
 	RegisterHookChain(RG_CSGameRules_RestartRound, "@CSGameRules_RestartRound_Pre", false);
-	RegisterHookChain(RG_CBasePlayer_Killed, "@CBasePlayer_Killed_Post", true);
 	RegisterHookChain(RG_CBasePlayer_Jump, "@CBasePlayer_Jump_Pre", false);
 }
 
@@ -119,7 +118,7 @@ public client_disconnected(iPlayer) {
 
 @CSGameRules_RestartRound_Pre() {
 	for(new i = 0; i < MaxClients; i++) {
-		g_aPlayerData[i][ANEW] = g_aPlayerData[i][Ability_ExtraJumpEnabled] = false;
+		g_aPlayerData[i][ANEW] = false;
 	}
 }
 
@@ -151,8 +150,4 @@ public @CBasePlayer_Jump_Pre(iPlayer) {
 		else
 			g_aPlayerData[iPlayer][Ability_ExtraJumpCount] = 0;
 	}
-}
-
-public @CBasePlayer_Killed_Post(iPlayer) {
-	g_aPlayerData[iPlayer][ANEW] = g_aPlayerData[iPlayer][Ability_ExtraJumpEnabled] = false;
 }
