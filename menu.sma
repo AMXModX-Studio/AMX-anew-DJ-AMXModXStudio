@@ -94,9 +94,9 @@ public @Handle_BonusMenu(iPlayer, iKey) {
 
 public client_putinserver(iPlayer) {
 	new sSteam[32]; get_user_authid(iPlayer, sSteam, charsmax(sSteam))
-	g_aPlayerData[STEAM] = sSteam;
+	g_aPlayerData[iPlayer][STEAM] = sSteam;
 	new bool:FindPlayer = false;
-	for (new i = 1; i <= ArraySize(g_aSteamAccess); i++) {
+	for (new i = 0; i < ArraySize(g_aSteamAccess); i++) {
 		new sData[AbilityData];
 		ArrayGetArray(g_aSteamAccess, i, sData);
 		if (equal(sSteam, sData[STEAM])) {
@@ -112,7 +112,7 @@ public client_putinserver(iPlayer) {
 
 public client_disconnected(iPlayer) {
 	new sSteam[32]; get_user_authid(iPlayer, sSteam, charsmax(sSteam))
-	g_aPlayerData[STEAM] = sSteam;
+	g_aPlayerData[iPlayer][STEAM] = sSteam;
 	ArrayPushArray(g_aSteamAccess, g_aPlayerData[iPlayer]);
 }
 
